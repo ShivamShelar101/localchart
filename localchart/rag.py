@@ -1,12 +1,14 @@
 import json, pathlib, re
 import numpy as np
-from sentence_transformers import SentenceTransformer
 
 _emb = None
 def emb():
     global _emb
     if _emb is None:
-        _emb = SentenceTransformer("BAAI/bge-small-en-v1.5", device="mps")
+        import torch
+        from sentence_transformers import SentenceTransformer
+        device = "mps" if torch.backends.mps.is_available() else "cpu"
+        _emb = SentenceTransformer("BAAI/bge-small-en-v1.5", device=device)
     return _emb
 
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
@@ -18,6 +20,18 @@ ROUTES = {
     "Immunization": ["vaccin", "immuniz", "shot"],
     "Procedure": ["procedure", "surgery", "operation"],
 }
+
+ACTIVE_RE = re.compile(r"\b(active|current|currently|taking|now)\b")
+# Questions about the past need the resolved and stopped records, even if they also say "taking".
+PAST_RE = re.compile(r"\b(inactive|stop|stopped|discontinued|resolved|past|previous|previously|former|formerly|"
+                     r"ever|history|used to|no longer|not (?:currently )?taking|was|were|did|had)\b")
+
+def wants_active_only(q):
+    q = q.lower()
+    return bool(ACTIVE_RE.search(q)) and not PAST_RE.search(q)
+
+def _inactive(c):
+    return "status:" in c["text"] and "status: active" not in c["text"]
 
 class PatientIndex:
     def __init__(self, chunks):
@@ -39,6 +53,11 @@ class PatientIndex:
         forced_ids = {c["id"] for c in forced}
         extra = [self.chunks[i] for i in order if self.chunks[i]["id"] not in forced_ids][:k]
         return forced + extra
+
+    def search_v2(self, q, k=15):
+        """search() plus the status filter: drop resolved/stopped records for "current/active" questions."""
+        ctx = self.search(q, k=k)
+        return [c for c in ctx if not _inactive(c)] if wants_active_only(q) else ctx
 
 SYSTEM = """You answer questions about ONE patient's medical record.
 Rules:
@@ -97,29 +116,3 @@ def check_support(answer, chunks_by_id, threshold=0.6):
             if claim not in txt and score < threshold:
                 bad.append({"bullet": line.strip(), "cited": cid, "cited_text": txt[:90]})
     return bad
-
-ACTIVE_WORDS = ("active", "current", "currently", "taking", " now")
-
-def _inactive(c):
-    return "status:" in c["text"] and "status: active" not in c["text"]
-
-def _search_v2(self, q, k=15):
-    ctx = self.search(q, k=k)
-    if any(w in f" {q.lower()} " for w in ACTIVE_WORDS):
-        ctx = [c for c in ctx if not _inactive(c)]
-    return ctx
-
-PatientIndex.search_v2 = _search_v2
-
-ACTIVE_WORDS = ("active", "current", "currently", "taking", " now")
-
-def _inactive(c):
-    return "status:" in c["text"] and "status: active" not in c["text"]
-
-def _search_v2(self, q, k=15):
-    ctx = self.search(q, k=k)
-    if any(w in f" {q.lower()} " for w in ACTIVE_WORDS):
-        ctx = [c for c in ctx if not _inactive(c)]
-    return ctx
-
-PatientIndex.search_v2 = _search_v2

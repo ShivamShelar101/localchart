@@ -1,7 +1,7 @@
 [project]
 name = "localchart"
 version = "0.1.0"
-description = "Add your description here"
+description = "On-device clinical record assistant over HL7 FHIR data, with record-level citations"
 readme = "README.md"
 authors = [
     { name = "Shivam Shelar", email = "shivam.shelar.87@gmail.com" }
@@ -20,12 +20,13 @@ dependencies = [
     "uvicorn>=0.54.0",
 ]
 
-[project.scripts]
-localchart = "localchart:main"
-
 [build-system]
 requires = ["uv_build>=0.13.8,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv]
 package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

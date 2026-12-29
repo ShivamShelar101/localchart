@@ -7,12 +7,15 @@ p.add_argument("question", nargs="?",
                default="What active conditions and current medications does this patient have?")
 p.add_argument("--patient", type=int, default=0)
 p.add_argument("--mode", choices=["rag", "full"], default="rag")
+p.add_argument("--retrieval", choices=["v1", "v2"], default="v2", help="v2 = status-aware (the README results)")
 p.add_argument("--k", type=int, default=15)
 a = p.parse_args()
 
 f = sorted(pathlib.Path("data/chunks").glob("*.json"))[a.patient]
 idx = PatientIndex.from_file(f)
-ctx = idx.search(a.question, k=a.k) if a.mode == "rag" else idx.chunks
+if a.mode == "full": ctx = idx.chunks
+elif a.retrieval == "v2": ctx = idx.search_v2(a.question, k=a.k)
+else: ctx = idx.search(a.question, k=a.k)
 
 t0 = time.time()
 ans, usage = chat(build_messages(a.question, ctx))

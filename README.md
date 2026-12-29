@@ -68,6 +68,12 @@ uv run python -m eval.run_eval --mode rag --retrieval v2 --offset 20 --limit 36 
 ```
 
 ## Repo layout
+```
+localchart/  fhir_client.py (HAPI FHIR client) · flatten.py (FHIR → cited chunks) · rag.py (retrieval, prompt, citation checks) · llm.py
+scripts/     load_fhir.py · build_chunks.py · ask.py · first_answer.py
+eval/        build_questions.py · run_eval.py · scoring.py · compare.py · rescore.py · subset_compare.py
+tests/       unit tests, no model or FHIR server needed: uv run pytest
+```
 
 ## Limitations & next steps
 - Synthetic data only; real clinical notes would be messier.
